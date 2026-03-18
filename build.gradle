@@ -1,0 +1,79 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.0.3'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.DataSten'
+version = '0.0.1-SNAPSHOT'
+description = 'CornellN'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    compileOnly 'org.projectlombok:lombok'
+    runtimeOnly 'com.h2database:h2'
+    runtimeOnly 'org.postgresql:postgresql'
+    annotationProcessor 'org.projectlombok:lombok'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    implementation 'org.apache.pdfbox:pdfbox:3.0.3'
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
+    runtimeOnly    'io.jsonwebtoken:jjwt-impl:0.12.6'
+    runtimeOnly    'io.jsonwebtoken:jjwt-jackson:0.12.6'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// ── Angular integration ───────────────────────────────────────────────────────
+
+def frontendDir = "$projectDir/CornellNFrontend"
+def isWindows   = System.getProperty('os.name').toLowerCase().contains('windows')
+def npm         = isWindows ? 'npm.cmd' : 'npm'
+
+task npmInstall(type: Exec) {
+    description = 'Install Angular dependencies'
+    workingDir  frontendDir
+    commandLine npm, 'install'
+    // Only re-run when package-lock.json changes
+    inputs.file  "$frontendDir/package-lock.json"
+    outputs.dir  "$frontendDir/node_modules"
+}
+
+task buildFrontend(type: Exec, dependsOn: npmInstall) {
+    description = 'Build Angular app into src/main/resources/static'
+    workingDir  frontendDir
+    commandLine npm, 'run', 'build'
+    // Re-run only when Angular source files change
+    inputs.dir  "$frontendDir/src"
+    inputs.file "$frontendDir/angular.json"
+    inputs.file "$frontendDir/tsconfig.json"
+    inputs.file "$frontendDir/tsconfig.app.json"
+    outputs.dir "$projectDir/src/main/resources/static"
+}
+
+// Wire Angular build into the standard Gradle lifecycle
+processResources.dependsOn buildFrontend

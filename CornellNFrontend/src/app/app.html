@@ -1,0 +1,323 @@
+<div class="page">
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header-brand">
+      <svg class="header-icon" viewBox="0 0 24 24" fill="none"
+           xmlns="http://www.w3.org/2000/svg">
+        <rect x="3" y="3" width="18" height="18" rx="3" fill="currentColor" opacity=".15"/>
+        <path d="M7 8h10M7 12h6M7 16h8" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round"/>
+        <line x1="7" y1="8" x2="7" y2="16" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>CornellN</h1>
+        <p class="subtitle">AI-powered Cornell Notes generator</p>
+      </div>
+    </div>
+
+    <!-- ── Header auth actions ─────────────────────────────────────────── -->
+    <div class="header-actions">
+      @if (currentUser()) {
+        <div class="header-user">
+          <span class="header-avatar">{{ currentUser()!.username[0].toUpperCase() }}</span>
+          <span class="header-username">{{ currentUser()!.username }}</span>
+          <button class="btn btn-ghost" (click)="signOut()">Sign out</button>
+        </div>
+      } @else {
+        <button class="btn btn-ghost" (click)="openLogin()">Sign in</button>
+        <button class="btn btn-header-signup" (click)="openSignup()">Sign up</button>
+      }
+    </div>
+  </header>
+
+  <!-- ── Main layout ────────────────────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- ── Left panel: upload + generate ─────────────────────────────────── -->
+    <aside class="side-panel">
+
+      <!-- Drop zone -->
+      <div
+        class="drop-zone"
+        [class.drop-zone--active]="isDragging()"
+        [class.drop-zone--loaded]="!!fileName()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave()"
+        (drop)="onDrop($event)"
+      >
+        <input
+          type="file"
+          #fileInput
+          accept=".pdf,image/*"
+          (change)="onFileSelected($event)"
+          style="display:none"
+        />
+
+        @if (!fileName()) {
+          <!-- Empty state -->
+          <div class="drop-idle">
+            <div class="drop-icon">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                      stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                <polyline points="14 2 14 8 20 8" stroke="currentColor"
+                          stroke-width="1.5" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <p class="drop-title">Drop a PDF or image here</p>
+            <p class="drop-hint">or click the button below to browse</p>
+            <button class="btn btn-outline" (click)="fileInput.click()">
+              Browse file
+            </button>
+          </div>
+        } @else {
+          <!-- File loaded state -->
+          <div class="drop-loaded">
+            <div class="file-icon">
+              @if (fileType() === 'pdf') {
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                        stroke="currentColor" stroke-width="1.5"/>
+                  <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.5"/>
+                  <text x="7" y="18" font-size="5" fill="currentColor" font-weight="bold">PDF</text>
+                </svg>
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                  <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" stroke-width="1.5"/>
+                  <polyline points="21 15 16 10 5 21" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+              }
+            </div>
+            <p class="file-name" [title]="fileName()">{{ fileName() }}</p>
+            <button class="btn-link" (click)="fileInput.click()">Change file</button>
+          </div>
+        }
+      </div>
+
+      <!-- Generate button -->
+      <button
+        class="btn btn-generate"
+        [disabled]="!fileName() || isLoading()"
+        (click)="generateNotes()"
+      >
+        @if (isLoading()) {
+          <span class="spinner"></span>
+          Generating…
+        } @else {
+          <svg viewBox="0 0 24 24" fill="none" width="18" height="18">
+            <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"
+                  stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+          Generate Cornell Notes
+        }
+      </button>
+
+      <!-- Status / feedback -->
+      @if (isLoading()) {
+        <div class="status-box status-loading">
+          <span class="status-dot"></span>
+          {{ statusMessage() }}
+        </div>
+      }
+
+      @if (isSuccess()) {
+        <div class="status-box status-success">
+          <svg viewBox="0 0 24 24" fill="none" width="16" height="16">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M8 12l3 3 5-5" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          PDF downloaded successfully!
+        </div>
+      }
+
+      @if (errorMessage()) {
+        <div class="status-box status-error">
+          <svg viewBox="0 0 24 24" fill="none" width="16" height="16">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/>
+            <line x1="12" y1="8" x2="12" y2="12" stroke="currentColor"
+                  stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="12" cy="16" r="1" fill="currentColor"/>
+          </svg>
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <!-- How it works -->
+      @if (!isLoading()) {
+        <div class="how-it-works">
+          <p class="how-title">How it works</p>
+          <ol>
+            <li>Upload a PDF or image</li>
+            <li>AI reads &amp; summarises the content</li>
+            <li>Extracts title, keywords &amp; notes</li>
+            <li>Generates a Cornell Notes PDF</li>
+          </ol>
+        </div>
+      }
+
+    </aside>
+
+    <!-- ── Right panel: preview ───────────────────────────────────────────── -->
+    <section class="preview-panel">
+      @if (isLoading()) {
+        <div class="preview-loading">
+          <div class="loader-ring"></div>
+          <p>{{ statusMessage() }}</p>
+        </div>
+      } @else if (fileUrl()) {
+        @if (fileType() === 'pdf') {
+          <iframe
+            class="preview-pdf"
+            [src]="fileUrl()!"
+            title="PDF Preview"
+          ></iframe>
+        } @else if (fileType() === 'image') {
+          <div class="preview-image-wrapper">
+            <img class="preview-image" [src]="fileUrl()!" alt="Preview" />
+          </div>
+        } @else {
+          <div class="preview-empty">
+            <p>Unsupported file type.</p>
+          </div>
+        }
+      } @else {
+        <div class="preview-empty">
+          <svg viewBox="0 0 24 24" fill="none" width="56" height="56">
+            <rect x="3" y="3" width="18" height="18" rx="2"
+                  stroke="#d1d5db" stroke-width="1.2"/>
+            <circle cx="8.5" cy="8.5" r="1.5" stroke="#d1d5db" stroke-width="1.2"/>
+            <polyline points="21 15 16 10 5 21"
+                      stroke="#d1d5db" stroke-width="1.2"/>
+          </svg>
+          <p>Your file preview will appear here</p>
+          <span>Supports PDF and images (JPG, PNG, GIF, WebP)</span>
+        </div>
+      }
+
+      @if (fileName() && !isLoading()) {
+        <div class="preview-footer">
+          <span class="file-badge">
+            <svg viewBox="0 0 24 24" fill="none" width="12" height="12">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                    stroke="currentColor" stroke-width="2"/>
+              <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="2"/>
+            </svg>
+            {{ fileName() }}
+          </span>
+          <button class="btn-link btn-link--danger" (click)="clearFile()">Remove</button>
+        </div>
+      }
+    </section>
+
+  </div>
+
+  <!-- ── Auth modal ──────────────────────────────────────────────────────── -->
+  @if (authModalOpen()) {
+    <div class="modal-backdrop" (click)="closeModal()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+
+        <!-- Close -->
+        <button class="modal-close" (click)="closeModal()" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" width="18" height="18">
+            <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <h2 class="modal-title">
+          {{ authMode() === 'login' ? 'Sign in' : 'Create account' }}
+        </h2>
+
+        <!-- Error -->
+        @if (authError()) {
+          <div class="auth-error">{{ authError() }}</div>
+        }
+
+        <!-- ── Login form ── -->
+        @if (authMode() === 'login') {
+          <form class="auth-form"
+                (ngSubmit)="submitLogin(loginEmail.value, loginPassword.value)">
+            <label class="form-label">Email
+              <input #loginEmail class="form-input" type="email"
+                     placeholder="you@example.com" autocomplete="email" required/>
+            </label>
+            <label class="form-label">Password
+              <input #loginPassword class="form-input" type="password"
+                     placeholder="••••••••" autocomplete="current-password" required/>
+            </label>
+            <button class="btn btn-submit" type="submit" [disabled]="authLoading()">
+              @if (authLoading()) { <span class="spinner spinner--dark"></span> }
+              Sign in
+            </button>
+          </form>
+        }
+
+        <!-- ── Signup form ── -->
+        @if (authMode() === 'signup') {
+          <form class="auth-form"
+                (ngSubmit)="submitSignup(signupUsername.value, signupEmail.value, signupPassword.value)">
+            <label class="form-label">Username
+              <input #signupUsername class="form-input" type="text"
+                     placeholder="yourname" autocomplete="username" required/>
+            </label>
+            <label class="form-label">Email
+              <input #signupEmail class="form-input" type="email"
+                     placeholder="you@example.com" autocomplete="email" required/>
+            </label>
+            <label class="form-label">Password
+              <input #signupPassword class="form-input" type="password"
+                     placeholder="Min. 8 characters" autocomplete="new-password" required/>
+            </label>
+            <button class="btn btn-submit" type="submit" [disabled]="authLoading()">
+              @if (authLoading()) { <span class="spinner spinner--dark"></span> }
+              Create account
+            </button>
+          </form>
+        }
+
+        <!-- ── OAuth providers ── -->
+        <div class="oauth-divider">
+          <span>or continue with</span>
+        </div>
+
+        <div class="oauth-providers">
+          <button class="provider-btn" type="button" (click)="loginWithGoogle()">
+            <!-- Google SVG -->
+            <svg class="provider-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
+              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+            </svg>
+            Google
+          </button>
+
+          <button class="provider-btn" type="button" (click)="loginWithGitHub()">
+            <!-- GitHub SVG -->
+            <svg class="provider-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" fill="#24292e"/>
+            </svg>
+            GitHub
+          </button>
+        </div>
+
+        <!-- Switch mode -->
+        <p class="auth-switch">
+          @if (authMode() === 'login') {
+            Don't have an account?
+            <button class="btn-link" (click)="switchMode()">Sign up</button>
+          } @else {
+            Already have an account?
+            <button class="btn-link" (click)="switchMode()">Sign in</button>
+          }
+        </p>
+
+      </div>
+    </div>
+  }
+
+</div>

@@ -1,0 +1,12 @@
+.gradle
+build
+.idea
+*.iml
+*.ipr
+*.iws
+out
+bin
+CornellNFrontend
+.env
+.env.example
+HELP.md
